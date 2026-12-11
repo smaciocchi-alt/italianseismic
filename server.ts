@@ -36,7 +36,7 @@ function parseIngvText(text: string) {
 let fetchPromise: Promise<void> | null = null;
 
 async function fetchEarthquakes() {
-  const url = `https://webservices.ingv.it/fdsnws/event/1/query?minlat=35&maxlat=48&minlon=6&maxlon=19&minmag=4&starttime=${START_YEAR}-01-01&format=text`;
+  const url = `https://webservices.ingv.it/fdsnws/event/1/query?minlat=35&maxlat=48&minlon=6&maxlon=19&minmag=5&starttime=${START_YEAR}-01-01&format=text`;
   try {
     console.log("Fetching INGV data...");
     const response = await fetch(url);

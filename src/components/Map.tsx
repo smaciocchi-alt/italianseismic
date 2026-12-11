@@ -102,7 +102,7 @@ export default function EarthquakeMap({ grid, onCellClick }: MapProps) {
                   Grid: {cell.latStart}°N to {cell.latEnd}°N, {cell.lonStart}°E to {cell.lonEnd}°E
                 </div>
                 <div className="flex justify-between border-b pb-1 mb-1">
-                  <span className="text-gray-500">M≥4 Events:</span>
+                  <span className="text-gray-500">M≥5.0 Events:</span>
                   <span className="font-bold">{cell.eventsCount}</span>
                 </div>
                 <div className="flex justify-between border-b pb-1 mb-1 items-center">

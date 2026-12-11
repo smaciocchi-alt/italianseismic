@@ -4,15 +4,18 @@
  */
 
 import React, { useEffect, useState, useCallback, useMemo } from 'react';
-import { generateGridAndStats, GridCellStats, EarthquakeInfo, TOTAL_DAYS } from './lib/earthquakeStats';
+import { generateGridAndStats, GridCellStats, EarthquakeInfo, TOTAL_DAYS, MIN_MAGNITUDE } from './lib/earthquakeStats';
 import Map from './components/Map';
 import { Activity, AlertTriangle, Clock, MapPin, RefreshCw, Info } from 'lucide-react';
 import { format, differenceInDays } from 'date-fns';
 
+const CACHE_DATA_KEY = 'seismic_data_m5';
+const CACHE_UPDATE_KEY = 'seismic_last_update_m5';
+
 export default function App() {
   const [data, setData] = useState<EarthquakeInfo[]>(() => {
     try {
-      const cached = localStorage.getItem('seismic_data');
+      const cached = localStorage.getItem(CACHE_DATA_KEY);
       return cached ? JSON.parse(cached) : [];
     } catch {
       return [];
@@ -20,14 +23,14 @@ export default function App() {
   });
   const [lastUpdate, setLastUpdate] = useState<string>(() => {
     try {
-      return localStorage.getItem('seismic_last_update') || '';
+      return localStorage.getItem(CACHE_UPDATE_KEY) || '';
     } catch {
       return '';
     }
   });
   const [dataSource, setDataSource] = useState<'cache' | 'api' | 'fallback' | 'none'>(() => {
     try {
-      const cached = localStorage.getItem('seismic_data');
+      const cached = localStorage.getItem(CACHE_DATA_KEY);
       return cached ? 'cache' : 'none';
     } catch {
       return 'none';
@@ -46,13 +49,14 @@ export default function App() {
         const res = await fetch('/api/earthquakes');
         if (res.ok) {
           const json = await res.json();
-          setData(json.data);
+          const filtered = (json.data as EarthquakeInfo[]).filter(eq => eq.mag >= MIN_MAGNITUDE);
+          setData(filtered);
           const updateTime = json.lastUpdate || new Date().toISOString();
           setLastUpdate(updateTime);
           setDataSource('api');
           try {
-            localStorage.setItem('seismic_data', JSON.stringify(json.data));
-            localStorage.setItem('seismic_last_update', updateTime);
+            localStorage.setItem(CACHE_DATA_KEY, JSON.stringify(filtered));
+            localStorage.setItem(CACHE_UPDATE_KEY, updateTime);
           } catch (storageErr) {
             console.warn('Could not save to localStorage:', storageErr);
           }
@@ -65,7 +69,7 @@ export default function App() {
 
       // NATIVE DIRECT FALLBACK TO INGV (e.g. for static hostings like Netlify)
       const START_YEAR = 1985;
-      const url = `https://webservices.ingv.it/fdsnws/event/1/query?minlat=35&maxlat=48&minlon=6&maxlon=19&minmag=4&starttime=${START_YEAR}-01-01&format=text`;
+      const url = `https://webservices.ingv.it/fdsnws/event/1/query?minlat=35&maxlat=48&minlon=6&maxlon=19&minmag=${MIN_MAGNITUDE}&starttime=${START_YEAR}-01-01&format=text`;
       const resIngv = await fetch(url);
       if (!resIngv.ok) {
         throw new Error(`Direct INGV API call failed with status: ${resIngv.statusText}`);
@@ -77,16 +81,19 @@ export default function App() {
       for (let i = 1; i < lines.length; i++) {
         const parts = lines[i].split('|');
         if (parts.length >= 11) {
-          events.push({
-            id: parts[0],
-            time: parts[1],
-            lat: parseFloat(parts[2]),
-            lon: parseFloat(parts[3]),
-            depth: parseFloat(parts[4]),
-            magType: parts[9],
-            mag: parseFloat(parts[10]),
-            place: parts[12]
-          });
+          const mag = parseFloat(parts[10]);
+          if (mag >= MIN_MAGNITUDE) {
+            events.push({
+              id: parts[0],
+              time: parts[1],
+              lat: parseFloat(parts[2]),
+              lon: parseFloat(parts[3]),
+              depth: parseFloat(parts[4]),
+              magType: parts[9],
+              mag,
+              place: parts[12]
+            });
+          }
         }
       }
       const sorted = events.sort((a, b) => new Date(a.time).getTime() - new Date(b.time).getTime());
@@ -95,8 +102,8 @@ export default function App() {
       setLastUpdate(updateTime);
       setDataSource('fallback');
       try {
-        localStorage.setItem('seismic_data', JSON.stringify(sorted));
-        localStorage.setItem('seismic_last_update', updateTime);
+        localStorage.setItem(CACHE_DATA_KEY, JSON.stringify(sorted));
+        localStorage.setItem(CACHE_UPDATE_KEY, updateTime);
       } catch (storageErr) {
         console.warn('Could not save to localStorage:', storageErr);
       }
@@ -207,7 +214,7 @@ export default function App() {
             <h2 className="text-xs uppercase tracking-widest text-[#f3f4f6] mb-3 border-b border-[#3b3f43] pb-1.5 font-mono font-bold">Aggregate Analysis</h2>
             <div className="grid grid-cols-2 gap-2">
               <div className="bg-[#1c1f23] p-2 rounded border border-[#2a2d30]">
-                <div className="text-[9px] text-[#9ca3af] uppercase font-semibold">Events M≥4.0</div>
+                <div className="text-[9px] text-[#9ca3af] uppercase font-semibold">Events M≥{MIN_MAGNITUDE.toFixed(1)}</div>
                 <div className="text-xl font-mono text-[#e0e2e4]">
                   {gridStats.reduce((sum, c) => sum + c.eventsCount, 0).toLocaleString()}
                 </div>
@@ -226,7 +233,7 @@ export default function App() {
             <div className="space-y-3">
               {globalStats && (
                 <div className="bg-[#1c1f23] p-2 rounded border border-[#2a2d30] mt-2">
-                  <div className="text-[11px] font-semibold text-[#8e9299] uppercase mb-1 border-b border-[#2a2d30] pb-1">National Aggregate Risk (M≥4.0)</div>
+                  <div className="text-[11px] font-semibold text-[#8e9299] uppercase mb-1 border-b border-[#2a2d30] pb-1">National Aggregate Risk (M≥{MIN_MAGNITUDE.toFixed(1)})</div>
                   <div className="flex justify-between items-center text-xs font-mono mt-1">
                     <span className="text-[#cbd5e1] font-medium">Daily Poisson:</span>
                     <span className="text-[#e0e2e4]">{(globalStats.dailyPoissonProb * 100).toFixed(4)}%</span>
@@ -414,7 +421,7 @@ export default function App() {
                 </div>
                 <div className="flex justify-between">
                   <span className="text-[#9ca3af]">Min Magnitude:</span>
-                  <span className="text-[#e0e2e4]">4.0</span>
+                  <span className="text-[#e0e2e4]">{MIN_MAGNITUDE.toFixed(1)}</span>
                 </div>
                 <div className="flex justify-between">
                   <span className="text-[#9ca3af]">Auto-Refresh:</span>

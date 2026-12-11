@@ -35,17 +35,19 @@ export const MAX_LAT = 48;
 export const MIN_LON = 6;
 export const MAX_LON = 19;
 export const START_YEAR = 1985;
+export const MIN_MAGNITUDE = 5;
 const START_DATE = new Date(`${START_YEAR}-01-01T00:00:00Z`);
 const NOW = new Date();
 export const TOTAL_DAYS = differenceInDays(NOW, START_DATE);
 
 export function generateGridAndStats(allEarthquakes: EarthquakeInfo[]): GridCellStats[] {
   const grid: GridCellStats[] = [];
+  const filteredEarthquakes = allEarthquakes.filter(eq => eq.mag >= MIN_MAGNITUDE);
 
   for (let lat = MIN_LAT; lat < MAX_LAT; lat++) {
     for (let lon = MIN_LON; lon < MAX_LON; lon++) {
       
-      const originalEventsInCell = allEarthquakes.filter(eq => 
+      const originalEventsInCell = filteredEarthquakes.filter(eq => 
         eq.lat >= lat && eq.lat < lat + 1 && 
         eq.lon >= lon && eq.lon < lon + 1
       );
