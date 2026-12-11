@@ -324,7 +324,7 @@ export default function App() {
             </div>
           </div>
 
-          <div className="flex-1 w-full h-full bg-[#08090a] z-0 relative">
+          <div className="flex-1 min-h-0 w-full bg-[#08090a] z-0 relative">
             {loading && data.length === 0 ? (
               <div className="absolute inset-0 z-20 flex flex-col items-center justify-center bg-[#08090a]/80 backdrop-blur-sm">
                 <div className="w-8 h-8 border-2 border-[#ff4e00] border-t-transparent rounded-full animate-spin mb-4"></div>

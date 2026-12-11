@@ -1,5 +1,5 @@
-import React, { useMemo, useState } from "react";
-import { MapContainer, TileLayer, Rectangle, Popup, useMap } from "react-leaflet";
+import React, { useEffect } from "react";
+import { MapContainer, TileLayer, Rectangle, Popup, Pane, useMap } from "react-leaflet";
 import "leaflet/dist/leaflet.css";
 import { GridCellStats } from "../lib/earthquakeStats";
 import { format } from "date-fns";
@@ -8,9 +8,6 @@ interface MapProps {
   grid: GridCellStats[];
   onCellClick: (cell: GridCellStats) => void;
 }
-
-// Map center for Italy
-const center: [number, number] = [41.8719, 12.5674];
 
 const getColor = (prob: number) => {
   // Color scale based on cumulative probability
@@ -24,6 +21,30 @@ const getColor = (prob: number) => {
   return "transparent";
 };
 
+function MapResizeHandler() {
+  const map = useMap();
+
+  useEffect(() => {
+    const container = map.getContainer();
+    const observer = new ResizeObserver(() => {
+      map.invalidateSize();
+    });
+    observer.observe(container);
+
+    // Ensure initial size & bounds settle after layout
+    const timer = setTimeout(() => {
+      map.invalidateSize();
+    }, 100);
+
+    return () => {
+      clearTimeout(timer);
+      observer.disconnect();
+    };
+  }, [map]);
+
+  return null;
+}
+
 export default function EarthquakeMap({ grid, onCellClick }: MapProps) {
   return (
     <MapContainer 
@@ -31,15 +52,25 @@ export default function EarthquakeMap({ grid, onCellClick }: MapProps) {
         [35, 6],
         [48, 19]
       ]}
-      style={{ height: "100%", width: "100%", zIndex: 0 }}
+      boundsOptions={{ padding: [16, 16] }}
+      style={{ height: "100%", width: "100%", zIndex: 0, background: "#08090a" }}
       minZoom={4}
     >
+      <MapResizeHandler />
       <TileLayer
-        attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>'
-        url="https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png"
-        subdomains="abcd"
+        attribution='Tiles &copy; Esri &mdash; Esri, DeLorme, NAVTEQ'
+        url="https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}"
+        maxNativeZoom={16}
         maxZoom={20}
       />
+      <Pane name="labels" style={{ zIndex: 450, pointerEvents: "none" }}>
+        <TileLayer
+          url="https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}"
+          maxNativeZoom={16}
+          maxZoom={20}
+          opacity={0.75}
+        />
+      </Pane>
       {grid.map((cell, idx) => {
         if (cell.eventsCount === 0) return null; // No data to show
         
@@ -59,7 +90,7 @@ export default function EarthquakeMap({ grid, onCellClick }: MapProps) {
               color: "#333", 
               weight: 1, 
               fillColor: color, 
-              fillOpacity: 0.6 
+              fillOpacity: 0.55 
             }}
             eventHandlers={{
               click: () => onCellClick(cell)
